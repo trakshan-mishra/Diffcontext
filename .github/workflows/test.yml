@@ -24,11 +24,17 @@ jobs:
         run: mypy diffcontext/
 
   test:
-    runs-on: ubuntu-latest
+    # Python 3.9 is not available on the ubuntu-latest image (Ubuntu 26.04,
+    # where setup-python fails with "version '3.9' ... was not found"), so
+    # that one leg is pinned to the last image that still ships it.
+    runs-on: ${{ matrix.runner || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.9", "3.11", "3.12", "3.13"]
+        include:
+          - python-version: "3.9"
+            runner: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
