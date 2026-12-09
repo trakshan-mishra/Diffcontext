@@ -100,6 +100,24 @@ are statistically **indistinguishable** from each other, p = 0.36–0.81. The
 win is context versus no context — not this selector versus that one. Full
 results: [`benchmarks/contextbench/RESULTS.md`](benchmarks/contextbench/RESULTS.md).
 
+## Cache-aware context for agent loops
+
+A coding agent that edits, runs tests and retries rebuilds its prompt every
+iteration, but most of the surrounding code is unchanged. With
+`compile(..., layout="stable")` or `StablePrefixSession`, that code goes
+first in a deterministic, append-only order and the edited code, diff and
+logs go last, so vLLM's prefix cache can skip its prefill.
+
+Replayed over 20 multi-turn sessions from real commits, the share of each
+prompt's context that is a reusable cached prefix went from **20.5%**
+(ranked layout as shipped) and **31.3%** (simple path sorting) to
+**43.3%** with the exact same snippets, and **51.4%** when recently relevant
+symbols may stay pinned (96% overlap with a fresh selection). Better than
+sorting in 19 of 20 sessions. Proxy tokenizer, offline replay: it saves
+prefill work, not decoding, and the TTFT / solve-rate run on a real engine
+is not done yet. Method, caveats and the phase-2 harness:
+[`benchmarks/cache_layout/`](benchmarks/cache_layout/README.md).
+
 ## What this is not
 
 - **Not a code generator.** It selects and packs context; the model writes

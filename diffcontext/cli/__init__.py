@@ -143,6 +143,16 @@ def main():
             "is UNMEASURED."
         ),
     )
+    p_compile.add_argument(
+        "--layout", choices=["ranked", "stable"], default="ranked",
+        help=(
+            "'ranked' (default): meta header, then symbols by score. 'stable': "
+            "the same symbols laid out for inference-engine prefix caching — "
+            "unchanged code first in path order, changed code and meta last. "
+            "Saves prefill when an agent rebuilds the prompt each iteration; "
+            "does not change what is selected."
+        ),
+    )
     p_compile.add_argument("--json", action="store_true", help="Output as JSON")
 
     # --- blast (NEW: visual blast radius) ---
@@ -422,7 +432,8 @@ def _cmd_compile(args):
     top_k = args.top_k * len(changed) if args.top_k > 0 else None
     cutoff = args.cutoff if args.cutoff != "topk" else None
     ctx = compile(idx, impact, max_tokens=max_tokens, notes=args.notes,
-                  top_k=top_k, cutoff=cutoff, meta=args.meta)
+                  top_k=top_k, cutoff=cutoff, meta=args.meta,
+                  layout=getattr(args, "layout", "ranked"))
 
     if args.json:
         # Existing keys are kept for backwards compatibility. Added for
@@ -456,6 +467,8 @@ def _cmd_compile(args):
             "included_symbols": included_symbols,
             "dropped_symbols": dropped_symbols,
         }
+        if ctx.prefix_chars is not None:
+            result["prefix_chars"] = ctx.prefix_chars
         print(json.dumps(result, indent=2))
     else:
         print(ctx.text)

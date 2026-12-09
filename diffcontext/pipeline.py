@@ -33,6 +33,7 @@ from .impact.scoring import compute_impact_scores
 from .impact.traversal import expand_dependencies
 from .context.selector import select_context
 from .context.compiler import compile_context
+from .context.stable import render_stable_layout
 
 logger = logging.getLogger(__name__)
 
@@ -846,6 +847,7 @@ def compile(
     gap_min_keep: int = 0,
     dep_boost: float = 0.0,
     meta: str = "full",
+    layout: str = "ranked",
 ) -> ContextPackage:
     """
     Phase 3: Select symbols and compile into LLM context.
@@ -886,7 +888,24 @@ def compile(
                         (counts + dropped top-3 only — ~60% smaller, keeps
                         warnings), "off" (no meta-header, just code). The
                         pass@1 effect of meta level is UNMEASURED.
+        layout:         "ranked" (default): reader-oriented — meta header,
+                        then CHANGED / IMPACTED / DEPENDENCIES by score.
+                        "stable": cache-aware — the SAME selected symbols,
+                        with unchanged ones first in path order (no scores
+                        or selection tags), then the changed symbols, their
+                        relationships and a compact meta block. Prompts
+                        rebuilt across patch iterations then share a long
+                        token prefix that engines with prefix caching
+                        (vLLM, SGLang) reuse. text[:prefix_chars] is the
+                        stable part. meta="off" drops the meta block; "full"
+                        and "compact" both give the compact tail block. For
+                        multi-turn agents use context.stable.
+                        StablePrefixSession, which also keeps the prefix
+                        stable when the selection shifts between turns.
     """
+    if layout not in ("ranked", "stable"):
+        raise ValueError(f"unknown layout {layout!r} — expected 'ranked' or 'stable'")
+
     # Apply dependency-type boost BEFORE selection (the key experiment).
     # Boosts direct callees, callers, and siblings of changed symbols so
     # they survive the gap cutoff — a precision-preserving recall gain.
@@ -911,7 +930,7 @@ def compile(
         gap_min_keep=gap_min_keep,
     )
 
-    return compile_context(
+    package = compile_context(
         index.symbols,
         selected,
         impact.changed,
@@ -926,6 +945,26 @@ def compile(
         max_tokens=max_tokens,
         meta=meta,
     )
+    if layout == "stable":
+        # Same selection (post budget trim), re-rendered cache-first. The
+        # stable renderer is strictly smaller than the ranked one (no
+        # scores, no per-block tags, compact meta), so the budget holds.
+        stable = render_stable_layout(
+            index.symbols,
+            [item.symbol_id for item in package.items],
+            [c for c in impact.changed if c in index.symbols],
+            package.dropped_symbols,
+            index.graph,
+            index.reverse_graph,
+            scores=impact.scores,
+            token_counter=token_counter,
+            max_tokens=max_tokens,
+            meta=(meta != "off"),
+        )
+        package.text = stable.text
+        package.token_estimate = stable.token_estimate
+        package.prefix_chars = len(stable.prefix)
+    return package
 
 
 def run_pipeline(

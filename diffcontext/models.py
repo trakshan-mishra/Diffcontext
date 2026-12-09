@@ -146,6 +146,10 @@ class ContextPackage:
     dropped_symbols: List[str] = field(default_factory=list)   # scored but cut by budget
     skipped_files: List[str] = field(default_factory=list)     # SyntaxError'd files
     graph_confidence: float = 1.0                              # fraction of edges that resolved
+    # Cache-aware layout only (compile(layout="stable")): text[:prefix_chars]
+    # is the stable, cacheable prefix; everything after it is volatile.
+    # None for the default ranked layout, whose first bytes are volatile.
+    prefix_chars: Optional[int] = None
 
     @property
     def reduction_pct(self) -> float:
