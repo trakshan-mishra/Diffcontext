@@ -8,6 +8,28 @@ covered by any stability expectation.
 
 ## [Unreleased]
 
+### Added (cache-aware layout for agent loops)
+- `compile(..., layout="stable")` and `diffcontext compile --layout stable`:
+  the same selected symbols, laid out for inference-engine prefix caching.
+  Unchanged symbols come first in path order, rendered without scores or
+  selection tags; changed symbols, their relationships and a compact meta
+  block go last. `ContextPackage.prefix_chars` marks the cacheable part
+  (`--json` adds `prefix_chars`). Default layout unchanged.
+- `diffcontext.context.stable.StablePrefixSession` for multi-turn loops:
+  pins the stable set across iterations, appends new symbols instead of
+  inserting them, evicts pinned symbols that went stale (content hash) or
+  irrelevant (`relevance_k` window), evicts from the end under budget
+  pressure. Never shows stale code (asserted in tests and in the replay).
+- `benchmarks/cache_layout/`: replay of 20 multi-turn sessions built from
+  validated downstream tasks, measuring reusable prefix per layout. Pooled
+  reusable share of the context: ranked 20.5%, path-sorted 31.3%, stable
+  37.7%, sticky session 43.3% (same snippets) / 51.4% (default window, 96%
+  fresh-selection coverage). Character-level proxy tokenizer; rerun with
+  `--tokenizer tekken` or `hf:<tokenizer.json>` for exact counts. Also a
+  vLLM TTFT replay, a closed-loop agent harness (task time, tests passed),
+  and a mock server to validate both. The GPU run is not done.
+- 10 tests in `tests/test_stable_layout.py`.
+
 ## [0.5.7] — 2026-08-23
 
 ### Fixed (MCP tool output too large for agents)

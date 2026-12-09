@@ -92,6 +92,15 @@ just the raw context:
   is expensive. Measure the tradeoff on your own repo first:
   `diffcontext verify --from-history 20 --cutoff gap` vs without.
 
+- `--layout stable`: for agent loops served by an engine with prefix
+  caching (vLLM, SGLang). Same symbols, laid out so prompts rebuilt
+  across patch iterations share a long cached prefix: unchanged code
+  first in path order, changed code and meta last. `--json` adds
+  `prefix_chars` (the cacheable part). For multi-turn loops in Python use
+  `StablePrefixSession`, which also keeps the prefix stable when the
+  selection shifts — see
+  [benchmarks/cache_layout/README.md](benchmarks/cache_layout/README.md).
+
 ### 6. Checking what changed (only works for committed/staged files)
 
 ```bash

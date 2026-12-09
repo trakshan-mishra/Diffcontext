@@ -117,7 +117,8 @@ diffcontext/
 ├── cache.py             # Content-addressed SQLite persistence
 ├── diff/                # git diff / snapshot → changed symbols
 ├── impact/              # blast radius, scoring, traversal, terminal trees
-├── context/             # token-budget selection, honest context compilation
+├── context/             # token-budget selection, honest context compilation,
+│                        #   cache-aware stable-prefix layout (stable.py)
 ├── languages/           # optional adapters (TypeScript/JS via tree-sitter)
 └── cli/                 # index · impact · diff · compile · blast · verify
 ```
@@ -197,6 +198,38 @@ ctx = compile(idx, impact, max_tokens=8000,
 for item in ctx.items:       # structured: re-budget/filter/reorder yourself
     print(item.symbol_id, item.role, item.score, item.token_estimate)
 ```
+
+### Cache-aware layout for patch loops
+
+If the loop runs on an engine with automatic prefix caching (vLLM,
+SGLang), the default output wastes it: its first bytes (meta counts, the
+code being edited, per-block scores) change every iteration. Two options
+lay the same code out cache-first:
+
+```python
+from diffcontext.context.stable import StablePrefixSession
+
+ctx = compile(idx, impact, max_tokens=8000, layout="stable")
+cacheable = ctx.text[:ctx.prefix_chars]      # unchanged code, path order
+
+# multi-turn: keep the prefix stable as the selection shifts
+session = StablePrefixSession(idx, max_tokens=8000, top_k=20)
+for each iteration:
+    idx.update(edited_files)
+    impact = analyze_impact(idx, seeds)
+    c = session.step(impact)
+    prompt = system + task + c.prefix + c.suffix + diff + test_log
+```
+
+`StablePrefixSession` appends newly relevant symbols to the end of the
+prefix instead of inserting them in sorted order, and after every edit
+evicts pinned symbols whose code changed (content hash) or that fell out
+of the relevance window (`relevance_k`). It never shows stale code.
+Replayed over 20 multi-turn sessions it made 51% of each prompt's context
+a reusable prefix vs 31% for path sorting and 21% for the ranked layout
+(proxy tokenizer; method and caveats in
+[benchmarks/cache_layout/README.md](../benchmarks/cache_layout/README.md)).
+This saves prefill, not decoding, and is not claimed to change solve rate.
 
 Measured on pydantic (405 files, ~1,830 symbols): cold index ~2.6–4.2s;
 re-index of an unchanged repo ~0.02s; `index.update()` after a one-file
