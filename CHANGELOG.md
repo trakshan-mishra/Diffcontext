@@ -8,7 +8,9 @@ covered by any stability expectation.
 
 ## [Unreleased]
 
-### Added (cache-aware layout for agent loops)
+## [0.6.0] — 2026-12-09
+
+### Added (cache-aware layout for agent loops — experimental)
 - `compile(..., layout="stable")` and `diffcontext compile --layout stable`:
   the same selected symbols, laid out for inference-engine prefix caching.
   Unchanged symbols come first in path order, rendered without scores or
@@ -29,6 +31,14 @@ covered by any stability expectation.
   vLLM TTFT replay, a closed-loop agent harness (task time, tests passed),
   and a mock server to validate both. The GPU run is not done.
 - 10 tests in `tests/test_stable_layout.py`.
+- Status: opt-in and experimental. The default `ranked` layout is unchanged
+  and remains the measured, recommended default. The stable layout's effect
+  on time to first token and on solve rate has not been measured on a GPU.
+
+### Fixed (CI)
+- The Python 3.9 test job failed at setup on the `ubuntu-latest` image
+  (Ubuntu 26.04 no longer offers 3.9). That job now runs on `ubuntu-24.04`;
+  the other Python versions stay on `ubuntu-latest`.
 
 ## [0.5.7] — 2026-08-23
 
